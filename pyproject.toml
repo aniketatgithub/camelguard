@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "camelguard"
+version = "0.10.11"
+description = "Plan-then-execute runtime for tool-using agents: untrusted data fills slots, it never changes the plan"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Aniket Kumar Tikariha" }]
+keywords = ["prompt-injection", "mcp", "agent-security", "camel", "capability"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.scripts]
+camelguard = "camelguard.cli:main"
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2503.18813"
+
+[tool.setuptools]
+packages = ["camelguard"]

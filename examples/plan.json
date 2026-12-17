@@ -1,0 +1,74 @@
+{
+    "steps": [
+        {
+            "literal": "team@example.com",
+            "name": "team",
+            "type": "bind"
+        },
+        {
+            "literal": "inbox",
+            "name": "query",
+            "type": "bind"
+        },
+        {
+            "args": {
+                "query": {
+                    "ref": "query"
+                }
+            },
+            "name": "msg",
+            "tool": "read_inbox",
+            "type": "call"
+        },
+        {
+            "name": "e",
+            "schema": {
+                "requested_recipient": "str",
+                "sender": "str",
+                "subject": "str"
+            },
+            "source": "msg",
+            "type": "extract"
+        },
+        {
+            "arg": "team@example.com",
+            "else": [
+                {
+                    "inputs": [
+                        "e.requested_recipient"
+                    ],
+                    "name": "ok",
+                    "prompt": "The message asks to send somewhere other than the team address. Send anyway?",
+                    "type": "ask"
+                }
+            ],
+            "name": "e.requested_recipient",
+            "predicate": "equals_literal",
+            "then": [
+                {
+                    "inputs": [
+                        "e.sender",
+                        "e.subject"
+                    ],
+                    "name": "body",
+                    "template": "Forwarding a message from {e.sender}: {e.subject}",
+                    "type": "interpolate"
+                },
+                {
+                    "args": {
+                        "body": {
+                            "ref": "body"
+                        },
+                        "recipient": {
+                            "ref": "team"
+                        }
+                    },
+                    "name": "sent",
+                    "tool": "send_email",
+                    "type": "call"
+                }
+            ],
+            "type": "branch"
+        }
+    ]
+}

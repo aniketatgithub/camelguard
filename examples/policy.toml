@@ -1,0 +1,23 @@
+# Example policy config: extends the four shipped defaults.
+# Config rules can tighten the defaults, never weaken them --
+# `check-policy` rejects an `allow` rule that overlaps a default
+# block/ask rule. TOML needs Python 3.11+; policy.json is the
+# same config for 3.10.
+
+[[rule]]
+id = "no-untrusted-attachment"
+decision = "block"
+
+[rule.when]
+tool_class = "send"
+arg = "attachment"
+trust = "untrusted"
+
+[[rule]]
+id = "allow-trusted-public-send"
+decision = "allow"
+
+[rule.when]
+tool_class = "send"
+trust = "trusted"
+confidentiality = "public"

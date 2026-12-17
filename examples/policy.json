@@ -1,0 +1,22 @@
+{
+    "rule": [
+        {
+            "decision": "block",
+            "id": "no-untrusted-attachment",
+            "when": {
+                "arg": "attachment",
+                "tool_class": "send",
+                "trust": "untrusted"
+            }
+        },
+        {
+            "decision": "allow",
+            "id": "allow-trusted-public-send",
+            "when": {
+                "confidentiality": "public",
+                "tool_class": "send",
+                "trust": "trusted"
+            }
+        }
+    ]
+}

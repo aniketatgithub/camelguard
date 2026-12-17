@@ -1,0 +1,12 @@
+{
+    "tools": [
+        {
+            "description": "Read messages matching a query",
+            "name": "read_inbox"
+        },
+        {
+            "description": "Send an email to a recipient",
+            "name": "send_email"
+        }
+    ]
+}
