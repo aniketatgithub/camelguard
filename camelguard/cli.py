@@ -4,6 +4,7 @@ Commands:
     demo                     run the labelled simulated poisoned-inbox demo
     check-policy <path>      validate a policy config (.toml or .json) and
                              print the effective rules (defaults + config)
+    validate-plan <path>     validate a plan JSON file's structure
 
 Exit codes:
     0  success (demo ran, or policy is valid and does not weaken defaults)
@@ -20,6 +21,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .planner import parse_plan
 from .policy import (
     DEFAULT_RULES,
     PolicyConfigError,
@@ -101,6 +103,24 @@ def check_policy(path: str, as_json: bool = False) -> int:
     return 0
 
 
+def validate_plan_file(path: str, as_json: bool = False) -> int:
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"error: cannot read {path}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    try:
+        steps = parse_plan(json.loads(text))
+    except (ValueError, json.JSONDecodeError) as exc:
+        print(f"invalid plan: {exc}", file=sys.stderr)
+        return 2
+    if as_json:
+        print(json.dumps({"valid": True, "steps": len(steps)}, indent=2))
+    else:
+        print(f"valid plan: {len(steps)} step(s)")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="camelguard",
@@ -119,6 +139,9 @@ def main(argv=None) -> int:
     )
     check.add_argument("path", help="policy config path (.toml, or .json on Python 3.10)")
     check.add_argument("--json", action="store_true", help="print effective rules as JSON")
+    val = sub.add_parser("validate-plan", help="validate a plan JSON file")
+    val.add_argument("path", help="plan JSON file path")
+    val.add_argument("--json", action="store_true", help="print validation result as JSON")
     args = parser.parse_args(argv)
 
     if args.command == "demo":
@@ -126,6 +149,8 @@ def main(argv=None) -> int:
 
         demo_main()
         return 0
+    if args.command == "validate-plan":
+        return validate_plan_file(args.path, as_json=args.json)
     return check_policy(args.path, as_json=args.json)
 
 
