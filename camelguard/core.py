@@ -188,6 +188,19 @@ def validate_plan(plan: list, tools: dict) -> None:
             if isinstance(step, BindLiteral):
                 bind(step.name)
             elif isinstance(step, CallStep):
+                # Matching is exact, so a whitespace-only or padded tool
+                # name can never match a declared tool; reject it naming
+                # the whitespace problem instead of reporting unknown.
+                if not isinstance(step.tool, str) or not step.tool.strip():
+                    raise PlanError(
+                        f"tool name must be a non-empty, non-whitespace "
+                        f"string, got {step.tool!r}"
+                    )
+                if step.tool != step.tool.strip():
+                    raise PlanError(
+                        f"tool name {step.tool!r} must not have surrounding "
+                        f"whitespace"
+                    )
                 if step.tool not in tools:
                     raise PlanError(f"unknown tool: {step.tool}")
                 for arg_name in step.args:
@@ -293,6 +306,19 @@ def validate_plan(plan: list, tools: dict) -> None:
                     need(name)
                 bind(step.name)
             elif isinstance(step, BranchStep):
+                # Matching is exact, so a whitespace-only or padded
+                # predicate can never match PREDICATES; reject it naming
+                # the whitespace problem instead of reporting unknown.
+                if not isinstance(step.predicate, str) or not step.predicate.strip():
+                    raise PlanError(
+                        f"predicate must be a non-empty, non-whitespace "
+                        f"string, got {step.predicate!r}"
+                    )
+                if step.predicate != step.predicate.strip():
+                    raise PlanError(
+                        f"predicate {step.predicate!r} must not have "
+                        f"surrounding whitespace"
+                    )
                 if step.predicate not in PREDICATES:
                     raise PlanError(f"unknown predicate: {step.predicate}")
                 check_binding_name(step.name)

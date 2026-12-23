@@ -159,6 +159,11 @@ schema field name is rejected the same way, since field names
 become `<step>.<field>` bindings, and so is an empty or padded
 call argument name, which the tool handler matches exactly and
 would otherwise only fail (or be ignored) at execution time.
+Whitespace-only or whitespace-padded branch predicates and call
+tool names are likewise rejected naming the value and the
+whitespace problem instead of reporting an unknown predicate or
+tool (unpadded unknown names keep their existing `unknown
+predicate` / `unknown tool` errors).
 Internal spaces stay part of the name. Rebinding a name that is
 already bound in the visible scope (on bind, call, extract,
 interpolate, or ask steps) is rejected with exit 2 naming the

@@ -3,6 +3,17 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [Unreleased]
+
+### Fixed
+- Plan validation rejects whitespace-only or whitespace-padded
+  branch predicates and call tool names with exit 2 naming the
+  value and the whitespace problem in both text and `--json`
+  modes, instead of reporting `unknown predicate` or `unknown
+  tool`. Unpadded unknown predicates and tools keep their
+  existing errors, and valid predicates and tools are unaffected.
+  Closes #49.
+
 ## [0.10.21] - 2026-12-21
 
 ### Fixed
