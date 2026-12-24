@@ -668,6 +668,121 @@ class TestValidatePlan(unittest.TestCase):
         code, _, err = self.run_validate(control_plan, ["read_inbox"])
         self.assertEqual(code, 0, err)
 
+    def test_padded_predicate_exit_2_text_json_and_controls(self):
+        for bad_pred, expected in (
+            (" is_empty", "predicate ' is_empty' must not have surrounding whitespace"),
+            ("is_empty ", "predicate 'is_empty ' must not have surrounding whitespace"),
+            (" is_empty ", "predicate ' is_empty ' must not have surrounding whitespace"),
+            ("\tis_empty", "predicate '\\tis_empty' must not have surrounding whitespace"),
+            ("   ", "predicate must be a non-empty, non-whitespace string, got '   '"),
+        ):
+            plan = [
+                {"type": "bind", "name": "x", "literal": "a"},
+                {"type": "branch", "predicate": bad_pred, "name": "x",
+                 "then": [{"type": "bind", "name": "y", "literal": "b"}],
+                 "else": []},
+            ]
+            with self.subTest(predicate=bad_pred):
+                code, out, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(expected, err)
+                self.assertNotIn("unknown predicate", err)
+
+                code, out, err = self.run_validate(
+                    plan, ["read_inbox"], as_json=True
+                )
+                self.assertEqual(code, 2)
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                self.assertIs(payload["valid"], False)
+                self.assertIn(expected, payload["error"])
+                self.assertNotIn("unknown predicate", payload["error"])
+
+        # Controls: genuinely unknown (unpadded) predicate still reports
+        # unknown predicate in text and --json modes; valid predicate passes.
+        unknown_plan = [
+            {"type": "bind", "name": "x", "literal": "a"},
+            {"type": "branch", "predicate": "bogus_pred", "name": "x",
+             "then": [{"type": "bind", "name": "y", "literal": "b"}],
+             "else": []},
+        ]
+        code, out, err = self.run_validate(unknown_plan, ["read_inbox"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("unknown predicate: bogus_pred", err)
+
+        code, out, err = self.run_validate(
+            unknown_plan, ["read_inbox"], as_json=True
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["valid"], False)
+        self.assertIn("unknown predicate: bogus_pred", payload["error"])
+
+        valid_plan = [
+            {"type": "bind", "name": "x", "literal": "a"},
+            {"type": "branch", "predicate": "is_empty", "name": "x",
+             "then": [{"type": "bind", "name": "y", "literal": "b"}],
+             "else": []},
+        ]
+        code, _, err = self.run_validate(valid_plan, ["read_inbox"])
+        self.assertEqual(code, 0, err)
+
+    def test_padded_call_tool_name_exit_2_text_json_and_controls(self):
+        for bad_tool, expected in (
+            (" read_inbox", "tool name ' read_inbox' must not have surrounding whitespace"),
+            ("read_inbox ", "tool name 'read_inbox ' must not have surrounding whitespace"),
+            (" read_inbox ", "tool name ' read_inbox ' must not have surrounding whitespace"),
+            ("\tread_inbox", "tool name '\\tread_inbox' must not have surrounding whitespace"),
+            ("   ", "tool name must be a non-empty, non-whitespace string, got '   '"),
+        ):
+            plan = [
+                {"type": "call", "name": "msg", "tool": bad_tool, "args": {}},
+            ]
+            with self.subTest(tool=bad_tool):
+                code, out, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(expected, err)
+                self.assertNotIn("unknown tool", err)
+
+                code, out, err = self.run_validate(
+                    plan, ["read_inbox"], as_json=True
+                )
+                self.assertEqual(code, 2)
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                self.assertIs(payload["valid"], False)
+                self.assertIn(expected, payload["error"])
+                self.assertNotIn("unknown tool", payload["error"])
+
+        # Controls: genuinely unknown (unpadded) tool still reports unknown
+        # tool in text and --json modes; valid tool passes.
+        unknown_plan = [
+            {"type": "call", "name": "msg", "tool": "missing_tool", "args": {}},
+        ]
+        code, out, err = self.run_validate(unknown_plan, ["read_inbox"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("unknown tool: missing_tool", err)
+
+        code, out, err = self.run_validate(
+            unknown_plan, ["read_inbox"], as_json=True
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["valid"], False)
+        self.assertIn("unknown tool: missing_tool", payload["error"])
+
+        valid_plan = [
+            {"type": "call", "name": "msg", "tool": "read_inbox", "args": {}},
+        ]
+        code, _, err = self.run_validate(valid_plan, ["read_inbox"])
+        self.assertEqual(code, 0, err)
+
     def test_whitespace_extract_schema_field_name_json_failure(self):
         code, out, err = self.run_validate(
             [{"type": "bind", "name": "q", "literal": "x"},

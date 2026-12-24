@@ -338,6 +338,41 @@ class ValidatorTests(unittest.TestCase):
                     {"read_inbox": tool},
                 )
 
+    def test_padded_predicate_and_call_tool_name_rejected(self):
+        tool, calls = counting_tool(output="text")
+        for bad_pred in (" is_empty", "is_empty ", "   "):
+            plan = [
+                BindLiteral("x", Literal("a")),
+                BranchStep(
+                    predicate=bad_pred, name="x",
+                    then_steps=(BindLiteral("y", Literal("b")),),
+                    else_steps=(),
+                ),
+            ]
+            with self.subTest(predicate=bad_pred):
+                with self.assertRaisesRegex(PlanError, "whitespace"):
+                    Interpreter({"read_inbox": tool}).run(plan)
+        for bad_tool in (" read_inbox", "read_inbox ", "   "):
+            plan = [CallStep(name="msg", tool=bad_tool)]
+            with self.subTest(tool=bad_tool):
+                with self.assertRaisesRegex(PlanError, "whitespace"):
+                    Interpreter({"read_inbox": tool}).run(plan)
+        self.assertEqual(calls, [])
+        # Controls: unpadded unknown values still report unknown predicate/tool.
+        with self.assertRaisesRegex(PlanError, "unknown predicate: bogus"):
+            validate_plan(
+                [BindLiteral("x", Literal("a")),
+                 BranchStep(predicate="bogus", name="x",
+                            then_steps=(BindLiteral("y", Literal("b")),),
+                            else_steps=())],
+                {"read_inbox": tool},
+            )
+        with self.assertRaisesRegex(PlanError, "unknown tool: missing"):
+            validate_plan(
+                [CallStep(name="msg", tool="missing")],
+                {"read_inbox": tool},
+            )
+
     def test_empty_plan_and_both_empty_branch_rejected(self):
         tool, calls = counting_tool(output="text")
         with self.assertRaisesRegex(PlanError, "plan has no steps"):
