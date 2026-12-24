@@ -783,6 +783,72 @@ class TestValidatePlan(unittest.TestCase):
         code, _, err = self.run_validate(valid_plan, ["read_inbox"])
         self.assertEqual(code, 0, err)
 
+    def test_whitespace_reference_names_exit_2(self):
+        tools = ["read_inbox", "send_email"]
+        bind = {"type": "bind", "name": "q", "literal": "x"}
+        cases = [
+            ("call r.recipient reference",
+             lambda ref: {"type": "call", "name": "r", "tool": "send_email",
+                          "args": {"recipient": {"ref": ref}}}),
+            ("extract e source",
+             lambda ref: {"type": "extract", "name": "e", "source": ref,
+                          "schema": {"sender": "str"}}),
+            ("interpolate body input",
+             lambda ref: {"type": "interpolate", "name": "body",
+                          "template": "hi", "inputs": [ref]}),
+            ("ask ok input",
+             lambda ref: {"type": "ask", "name": "ok", "prompt": "Send?",
+                          "inputs": [ref]}),
+        ]
+        for what, step in cases:
+            for ref in (" q ", "q\t", " q", " ", ""):
+                if ref == "" and what.startswith(("call", "extract")):
+                    continue  # rejected earlier by the plan parser
+                code, out, err = self.run_validate([bind, step(ref)], tools)
+                self.assertEqual(code, 2, (what, ref))
+                self.assertEqual(out, "")
+                self.assertIn(what, err)
+                self.assertNotIn("unbound name", err)
+                if ref.strip():
+                    self.assertIn(f"{ref!r} must not have surrounding "
+                                  "whitespace", err)
+                else:
+                    self.assertIn("non-empty, non-whitespace", err)
+            # Unpadded but missing names still read as unbound.
+            code, _, err = self.run_validate([bind, step("nope")], tools)
+            self.assertEqual(code, 2, what)
+            self.assertIn("unbound name: nope", err)
+
+    def test_reference_with_internal_space_still_valid(self):
+        code, _, err = self.run_validate(
+            [{"type": "bind", "name": "my q", "literal": "x"},
+             {"type": "call", "name": "r", "tool": "send_email",
+              "args": {"recipient": {"ref": "my q"}}},
+             {"type": "interpolate", "name": "body", "template": "{my q}",
+              "inputs": ["my q"]},
+             {"type": "ask", "name": "ok", "prompt": "Send?",
+              "inputs": ["my q"]}],
+            ["read_inbox", "send_email"],
+        )
+        self.assertEqual(code, 0, err)
+
+    def test_whitespace_reference_name_json_failure(self):
+        code, out, err = self.run_validate(
+            [{"type": "bind", "name": "q", "literal": "x"},
+             {"type": "call", "name": "r", "tool": "send_email",
+              "args": {"recipient": {"ref": " q "}}}],
+            ["read_inbox", "send_email"], as_json=True,
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["valid"], False)
+        self.assertEqual(
+            payload["error"],
+            "invalid plan: call r.recipient reference ' q ' must not have "
+            "surrounding whitespace",
+        )
+
     def test_whitespace_extract_schema_field_name_json_failure(self):
         code, out, err = self.run_validate(
             [{"type": "bind", "name": "q", "literal": "x"},
