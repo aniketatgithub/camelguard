@@ -45,4 +45,4 @@ __all__ = [
     "validate_plan",
 ]
 
-__version__ = "0.10.21"
+__version__ = "0.10.22"
