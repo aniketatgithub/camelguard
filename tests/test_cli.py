@@ -756,6 +756,59 @@ class TestValidatePlan(unittest.TestCase):
                 self.assertIs(payload["valid"], False)
                 self.assertIn(expected, payload["error"])
                 self.assertNotIn("not in inputs", payload["error"])
+
+    def test_stray_or_unbalanced_braces_exit_2_text_json_and_controls(self):
+        for template, inputs in (
+            ("hi {q", []),
+            ("hi {q", ["q"]),
+            ("hi q}", ["q"]),
+            ("hi {{q}}", ["q"]),
+            ("hi {q}}", ["q"]),
+        ):
+            plan = [
+                {"type": "bind", "name": "q", "literal": "x"},
+                {"type": "interpolate", "name": "body",
+                 "template": template, "inputs": inputs},
+            ]
+            with self.subTest(template=template, inputs=inputs):
+                code, out, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn("interpolate step 'body'", err)
+                self.assertIn("brace", err)
+                code, out, err = self.run_validate(
+                    plan, ["read_inbox"], as_json=True
+                )
+                self.assertEqual(code, 2)
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                self.assertIs(payload["valid"], False)
+                self.assertIn("interpolate step 'body'", payload["error"])
+                self.assertIn("brace", payload["error"])
+
+        # Controls: valid placeholders (single and repeated) and plain text pass.
+        for template, inputs in (
+            ("hi {q}", ["q"]),
+            ("hi {q} and {q}", ["q"]),
+            ("plain text", []),
+        ):
+            plan = [
+                {"type": "bind", "name": "q", "literal": "x"},
+                {"type": "interpolate", "name": "body",
+                 "template": template, "inputs": inputs},
+            ]
+            with self.subTest(valid_template=template):
+                code, _, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 0, err)
+
+        # Control: unpadded undeclared placeholder keeps its existing error.
+        undeclared = [
+            {"type": "interpolate", "name": "body",
+             "template": "hi {missing}", "inputs": []},
+        ]
+        code, _, err = self.run_validate(undeclared, ["read_inbox"])
+        self.assertEqual(code, 2)
+        self.assertIn("template placeholders not in inputs", err)
         # Controls: valid placeholder and internal-space binding name.
         for name, template in (("q", "hi {q}"), ("my q", "hi {my q}")):
             plan = [
