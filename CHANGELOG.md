@@ -3,6 +3,19 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [0.10.23] - 2026-12-25
+
+### Fixed
+- Plan validation rejects empty, whitespace-only, or
+  whitespace-padded interpolate template placeholders (`{}`,
+  `{ }`, `{ q }`) with exit 2 naming the step and placeholder in
+  both text and `--json` modes. A padded placeholder was reported
+  as `template placeholders not in inputs`, which reads like a
+  missing input rather than a whitespace typo, and an empty
+  placeholder validated clean and rendered literally. An unpadded
+  undeclared placeholder keeps its existing error, and names with
+  internal spaces are unchanged. Closes #52.
+
 ## [0.10.22] - 2026-12-23
 
 ### Fixed

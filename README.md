@@ -197,7 +197,14 @@ template is empty or whitespace-only is likewise rejected with
 exit 2 naming the step and template, since it binds a blank string
 and carries no data from any input (plain templates, placeholders,
 and spaces around real text or a placeholder stay valid; bind a
-blank literal directly if one is really wanted). `--json` prints `{"valid": true, "steps": N, "tools":
+blank literal directly if one is really wanted). An interpolate
+template placeholder that is empty (`{}`), whitespace-only, or
+whitespace-padded (`{ q }`) is likewise rejected with exit 2 naming
+the step and placeholder, since no binding can have that name and
+an empty placeholder would otherwise render literally (an unpadded
+placeholder that is not declared still reports `template
+placeholders not in inputs`, and internal spaces stay part of the
+name). `--json` prints `{"valid": true, "steps": N, "tools":
 [...]}` on success and `{"valid": false, "error": "<message>"}` on
 stdout for an invalid plan or tool set (same for `check-policy`:
 invalid or weakening policy), so a CI step piping input in can
@@ -233,7 +240,7 @@ also provides a `camelguard` console script with the same commands.
 python -m unittest discover -s tests
 ```
 
-159 deterministic tests, no live LLM: validator rejections, tag
+161 deterministic tests, no live LLM: validator rejections, tag
 propagation, each policy rule with a paired safe control, extract
 schema failure, undeclared-tool defaults, planner JSON round-trip
 and rejection cases, TOML policy config (allow rules cannot weaken

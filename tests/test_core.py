@@ -188,6 +188,33 @@ class ValidatorTests(unittest.TestCase):
                     {},
                 )
 
+    def test_interpolate_rejects_empty_or_padded_placeholders(self):
+        for template, pattern in (
+            ("hi {}", r"interpolate step 'y' template placeholder \{\}"),
+            ("hi { }", r"placeholder \{ \} must be a non-empty"),
+            ("hi { x }", r"placeholder \{ x \} must not have surrounding whitespace"),
+            ("hi {x }", r"placeholder \{x \} must not have surrounding whitespace"),
+        ):
+            with self.subTest(template=template):
+                with self.assertRaisesRegex(PlanError, pattern):
+                    validate_plan([
+                        BindLiteral("x", Literal("a")),
+                        InterpolateStep(name="y", template=template, inputs=("x",)),
+                    ], {})
+        # Controls: valid placeholder, internal-space name, and an
+        # unpadded undeclared placeholder keeps its existing error.
+        validate_plan([
+            BindLiteral("my x", Literal("a")),
+            InterpolateStep(name="y", template="{my x}", inputs=("my x",)),
+        ], {})
+        with self.assertRaisesRegex(
+            PlanError, r"template placeholders not in inputs: \['secret'\]"
+        ):
+            validate_plan([
+                BindLiteral("x", Literal("a")),
+                InterpolateStep(name="y", template="{x} {secret}", inputs=("x",)),
+            ], {})
+
     def test_interpolate_and_ask_reject_duplicate_inputs_and_preserve_controls(self):
         with self.assertRaisesRegex(
             PlanError, r"interpolate step 'y' has duplicate input\(s\): \['x'\]"

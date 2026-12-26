@@ -285,7 +285,26 @@ def validate_plan(plan: list, tools: dict) -> None:
                     )
                 for name in step.inputs:
                     need_ref(name, f"interpolate {step.name} input")
-                placeholders = set(re.findall(r"\{([^{}]+)\}", step.template))
+                placeholders = set(re.findall(r"\{([^{}]*)\}", step.template))
+                for placeholder in sorted(placeholders):
+                    # Binding names can never be empty or padded, so
+                    # such a placeholder can never match an input:
+                    # name the whitespace problem instead of reporting
+                    # it as undeclared. An empty {} placeholder was
+                    # previously not even seen, and rendered literally.
+                    # Internal spaces stay part of the name.
+                    if not placeholder.strip():
+                        raise PlanError(
+                            f"interpolate step {step.name!r} template "
+                            f"placeholder {{{placeholder}}} must be a "
+                            f"non-empty, non-whitespace name"
+                        )
+                    if placeholder != placeholder.strip():
+                        raise PlanError(
+                            f"interpolate step {step.name!r} template "
+                            f"placeholder {{{placeholder}}} must not have "
+                            f"surrounding whitespace"
+                        )
                 undeclared = placeholders - set(step.inputs)
                 if undeclared:
                     raise PlanError(

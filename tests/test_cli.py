@@ -730,6 +730,42 @@ class TestValidatePlan(unittest.TestCase):
         code, _, err = self.run_validate(valid_plan, ["read_inbox"])
         self.assertEqual(code, 0, err)
 
+    def test_empty_or_padded_placeholder_exit_2_text_json_and_controls(self):
+        for template, expected in (
+            ("hi {}", "interpolate step 'body' template placeholder {}"),
+            ("hi { }", "placeholder { } must be a non-empty, non-whitespace name"),
+            ("hi { q }", "placeholder { q } must not have surrounding whitespace"),
+        ):
+            plan = [
+                {"type": "bind", "name": "q", "literal": "x"},
+                {"type": "interpolate", "name": "body",
+                 "template": template, "inputs": ["q"]},
+            ]
+            with self.subTest(template=template):
+                code, out, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(expected, err)
+                self.assertNotIn("not in inputs", err)
+                code, out, err = self.run_validate(
+                    plan, ["read_inbox"], as_json=True
+                )
+                self.assertEqual(code, 2)
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                self.assertIs(payload["valid"], False)
+                self.assertIn(expected, payload["error"])
+                self.assertNotIn("not in inputs", payload["error"])
+        # Controls: valid placeholder and internal-space binding name.
+        for name, template in (("q", "hi {q}"), ("my q", "hi {my q}")):
+            plan = [
+                {"type": "bind", "name": name, "literal": "x"},
+                {"type": "interpolate", "name": "body",
+                 "template": template, "inputs": [name]},
+            ]
+            code, _, err = self.run_validate(plan, ["read_inbox"])
+            self.assertEqual(code, 0, err)
+
     def test_padded_call_tool_name_exit_2_text_json_and_controls(self):
         for bad_tool, expected in (
             (" read_inbox", "tool name ' read_inbox' must not have surrounding whitespace"),
