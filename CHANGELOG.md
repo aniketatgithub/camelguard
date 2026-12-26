@@ -3,6 +3,17 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [Unreleased]
+
+### Fixed
+- Plan validation now rejects interpolate templates containing stray or
+  unbalanced `{` or `}` braces outside well-formed `{name}` placeholders
+  (such as `hi {q`, `hi q}`, `hi {{q}}`, or `hi {q}}`) with exit 2
+  naming the step and brace error in both text and `--json` modes.
+  Well-formed placeholders (including repeated ones), plain templates,
+  empty/padded placeholder errors from #52, and undeclared placeholder
+  errors are unchanged. Closes #54.
+
 ## [0.10.23] - 2026-12-25
 
 ### Fixed

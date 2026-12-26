@@ -204,7 +204,9 @@ the step and placeholder, since no binding can have that name and
 an empty placeholder would otherwise render literally (an unpadded
 placeholder that is not declared still reports `template
 placeholders not in inputs`, and internal spaces stay part of the
-name). `--json` prints `{"valid": true, "steps": N, "tools":
+name). A stray or unbalanced `{` or `}` outside a well-formed
+`{name}` placeholder (such as `hi {q`, `hi q}`, `hi {{q}}`, or
+`hi {q}}`) is rejected with exit 2 naming the step and brace error. `--json` prints `{"valid": true, "steps": N, "tools":
 [...]}` on success and `{"valid": false, "error": "<message>"}` on
 stdout for an invalid plan or tool set (same for `check-policy`:
 invalid or weakening policy), so a CI step piping input in can

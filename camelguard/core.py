@@ -285,6 +285,12 @@ def validate_plan(plan: list, tools: dict) -> None:
                     )
                 for name in step.inputs:
                     need_ref(name, f"interpolate {step.name} input")
+                leftover = re.sub(r"\{[^{}]*\}", "", step.template)
+                if "{" in leftover or "}" in leftover:
+                    raise PlanError(
+                        f"interpolate step {step.name!r} template has stray "
+                        f"or unbalanced brace(s): {step.template!r}"
+                    )
                 placeholders = set(re.findall(r"\{([^{}]*)\}", step.template))
                 for placeholder in sorted(placeholders):
                     # Binding names can never be empty or padded, so
