@@ -202,9 +202,13 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
             raise McpError(f"bad confidentiality for {name}: {conf!r}")
     tools = {}
     for descriptor in client.list_tools():
-        name = descriptor.get("name")
-        if not name:
+        if "name" not in descriptor:
             continue
+        name = descriptor["name"]
+        if not isinstance(name, str) or not name or name != name.strip():
+            raise McpError(f"invalid tool name: {name!r}")
+        if name in tools:
+            raise McpError(f"duplicate tool name: {name!r}")
 
         def handler(_name=name, **kwargs):
             return client.call_tool(_name, kwargs)
