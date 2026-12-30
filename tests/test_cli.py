@@ -885,6 +885,59 @@ class TestValidatePlan(unittest.TestCase):
             code, _, err = self.run_validate(plan, ["read_inbox"])
             self.assertEqual(code, 0, err)
 
+    def test_brace_in_step_or_field_name_exit_2_text_json_and_controls(self):
+        bad_plans = (
+            ("a{b", [{"type": "bind", "name": "a{b", "literal": "x"}]),
+            ("a}b", [{"type": "bind", "name": "a}b", "literal": "x"}]),
+            ("e{x", [
+                {"type": "bind", "name": "src", "literal": "raw"},
+                {"type": "extract", "name": "e{x", "source": "src",
+                 "schema": {"sender": "str"}},
+            ]),
+            ("e}x", [
+                {"type": "bind", "name": "src", "literal": "raw"},
+                {"type": "extract", "name": "e}x", "source": "src",
+                 "schema": {"sender": "str"}},
+            ]),
+            ("x{y", [
+                {"type": "bind", "name": "src", "literal": "raw"},
+                {"type": "extract", "name": "e", "source": "src",
+                 "schema": {"x{y": "str"}},
+            ]),
+            ("x}y", [
+                {"type": "bind", "name": "src", "literal": "raw"},
+                {"type": "extract", "name": "e", "source": "src",
+                 "schema": {"x}y": "str"}},
+            ]),
+        )
+        for name, plan in bad_plans:
+            with self.subTest(name=name):
+                code, out, err = self.run_validate(plan, ["read_inbox"])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(repr(name), err)
+                self.assertIn("must not contain '{' or '}'", err)
+
+                code, out, err = self.run_validate(plan, ["read_inbox"], as_json=True)
+                self.assertEqual(code, 2)
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                self.assertIs(payload["valid"], False)
+                self.assertIn(repr(name), payload["error"])
+                self.assertIn("must not contain '{' or '}'", payload["error"])
+
+        # Controls: ordinary names, step.field references, and templates
+        # using them stay valid.
+        good_plan = [
+            {"type": "bind", "name": "src", "literal": "raw"},
+            {"type": "extract", "name": "e", "source": "src",
+             "schema": {"sender": "str"}},
+            {"type": "interpolate", "name": "body",
+             "template": "Hi {e.sender}", "inputs": ["e.sender"]},
+        ]
+        code, _, err = self.run_validate(good_plan, ["read_inbox"])
+        self.assertEqual(code, 0, err)
+
     def test_padded_call_tool_name_exit_2_text_json_and_controls(self):
         for bad_tool, expected in (
             (" read_inbox", "tool name ' read_inbox' must not have surrounding whitespace"),

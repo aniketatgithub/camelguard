@@ -211,6 +211,12 @@ An extract schema field name containing `.` is rejected with exit 2
 naming the step and field, because `<step>.<field>` would collide with
 nested binding references. A step or binding name containing `.` is
 rejected the same way, because `a.b` would read as step `a` field `b`.
+A step or binding name, or an extract schema field name, containing
+`{` or `}` is also rejected with exit 2 naming the offending name,
+because `{name}` placeholders allow no braces inside the name, so
+such a binding could never be referenced from a template (ordinary
+names, `step.field` references, and templates using them stay
+valid).
 `--json` prints `{"valid": true, "steps": N, "tools":
 [...]}` on success and `{"valid": false, "error": "<message>"}` on
 stdout for an invalid plan or tool set (same for `check-policy`:

@@ -3,6 +3,18 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [Unreleased]
+
+### Fixed
+- Plan validation now rejects step and binding names and extract
+  schema field names containing `{` or `}` (a `bind` named `a{b`, an
+  `extract` step named `e{x`, a schema field named `x{y`) with exit 2
+  naming the offending name in both text and `--json` modes, because
+  `{name}` placeholders allow no braces inside the name, so such a
+  binding could never be referenced from a template. Ordinary names,
+  `step.field` references, and templates using them remain valid.
+  Closes #60.
+
 ## [0.10.26] - 2026-12-28
 
 ### Fixed

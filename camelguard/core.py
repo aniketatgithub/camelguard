@@ -205,6 +205,16 @@ def validate_plan(plan: list, tools: dict) -> None:
                     f"binding name {name!r} must not contain '.' "
                     f"(it would collide with a <step>.<field> reference)"
                 )
+            # Interpolate placeholders are "{name}" with no braces
+            # allowed inside the name, so a binding named "a{b" or
+            # "a}b" can never be referenced from a template. Only the
+            # generated "<step>.<field>" bindings skip this check;
+            # their step and field parts are checked separately.
+            if not field and ("{" in name or "}" in name):
+                raise PlanError(
+                    f"binding name {name!r} must not contain '{{' or '}}' "
+                    f"(it could never be referenced from a template)"
+                )
             if name in bound:
                 raise PlanError(f"duplicate binding name: {name!r}")
             bound.add(name)
@@ -276,6 +286,11 @@ def validate_plan(plan: list, tools: dict) -> None:
                         raise PlanError(
                             f"extract step {step.name!r} schema field name "
                             f"{fname!r} must not contain '.'"
+                        )
+                    if "{" in fname or "}" in fname:
+                        raise PlanError(
+                            f"extract step {step.name!r} schema field name "
+                            f"{fname!r} must not contain '{{' or '}}'"
                         )
                 bind(step.name)
                 for fname in step.schema:

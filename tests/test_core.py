@@ -355,6 +355,33 @@ class ValidatorTests(unittest.TestCase):
                     Interpreter({"read_inbox": tool}).run(plan)
         self.assertEqual(calls, [])
 
+    def test_brace_step_and_field_names_rejected(self):
+        # "{name}" placeholders allow no braces inside the name, so
+        # these bindings could never be referenced from a template.
+        tool, calls = counting_tool(output="text")
+        for label, plan in (
+            ("bind", [BindLiteral("a{b", Literal("x"))]),
+            ("bind_close", [BindLiteral("a}b", Literal("x"))]),
+            ("extract_step", [
+                CallStep(name="msg", tool="read_inbox"),
+                ExtractStep(name="e{x", source_name="msg", schema={"sender": "str"}),
+            ]),
+            ("extract_field", [
+                CallStep(name="msg", tool="read_inbox"),
+                ExtractStep(name="e", source_name="msg", schema={"x{y": "str"}),
+            ]),
+            ("extract_field_close", [
+                CallStep(name="msg", tool="read_inbox"),
+                ExtractStep(name="e", source_name="msg", schema={"x}y": "str"}),
+            ]),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(
+                    PlanError, r"must not contain '\{' or '\}'"
+                ):
+                    Interpreter({"read_inbox": tool}).run(plan)
+        self.assertEqual(calls, [])
+
     def test_whitespace_ask_prompt_rejected(self):
         tool, calls = counting_tool(output="text")
         for bad_prompt in ("", " ", "   \t\n  "):
