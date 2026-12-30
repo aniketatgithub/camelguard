@@ -333,6 +333,35 @@ class McpTests(unittest.TestCase):
             finally:
                 client.close()
 
+    def test_tools_from_mcp_validates_tool_names(self):
+        class FakeClient:
+            def __init__(self, descriptors):
+                self._descriptors = descriptors
+
+            def list_tools(self):
+                return self._descriptors
+
+            def call_tool(self, name, args):
+                return {"tool": name, "args": args}
+
+        # Valid distinct names still build the Tool dict, skipping entries without a name key.
+        tools = tools_from_mcp(
+            FakeClient([{"name": "read"}, {"description": "no name"}, {"name": "send"}]),
+            classes={"read": ["public"]},
+            confidentiality={"read": "public"},
+        )
+        self.assertEqual(list(tools.keys()), ["read", "send"])
+        self.assertEqual(tools["read"].output_confidentiality, "public")
+        self.assertEqual(tools["send"].output_confidentiality, "internal")
+
+        with self.assertRaisesRegex(McpError, "duplicate tool name.*'read'"):
+            tools_from_mcp(FakeClient([{"name": "read"}, {"name": "read"}]))
+
+        for bad in ("", "   ", " send ", "send\n", 123, None):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(McpError, "invalid tool name"):
+                    tools_from_mcp(FakeClient([{"name": bad}]))
+
 
 if __name__ == "__main__":
     unittest.main()
