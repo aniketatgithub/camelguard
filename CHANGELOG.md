@@ -3,6 +3,29 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [Unreleased]
+
+### Fixed
+- `tools_from_mcp` now rejects a bare-string `classes` value, empty,
+  whitespace-padded, or non-string class entries, and empty,
+  whitespace-padded, or non-string keys in `classes` and
+  `confidentiality` with `McpError` naming the offending tool, value,
+  or key, instead of silently splitting the string into
+  single-character classes or silently ignoring the mis-keyed entry
+  and leaving the restrictive default in place. Ordinary `classes`
+  and `confidentiality` mappings behave exactly as before, and keys
+  naming tools the server does not expose remain allowed. Closes #66.
+
+## [0.10.28] - 2026-12-30
+
+### Fixed
+- `tools_from_mcp` now rejects duplicate tool names and empty,
+  whitespace-only, whitespace-padded, or non-string tool names from the
+  MCP server with `McpError` naming the offending value. Descriptors
+  without a `name` key continue to be skipped, and distinct ordinary
+  names keep building the same `Tool` dict with `classes` and
+  `confidentiality` applied. Closes #63.
+
 ## [0.10.27] - 2026-12-29
 
 ### Fixed
