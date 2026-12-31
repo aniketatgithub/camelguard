@@ -3,7 +3,7 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
-## [Unreleased]
+## [0.10.28] - 2026-12-30
 
 ### Fixed
 - `tools_from_mcp` now rejects duplicate tool names and empty,
