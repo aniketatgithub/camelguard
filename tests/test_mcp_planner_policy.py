@@ -333,6 +333,47 @@ class McpTests(unittest.TestCase):
             finally:
                 client.close()
 
+    def _fake_client(self, descriptors):
+        class FakeClient:
+            def list_tools(self):
+                return descriptors
+
+            def call_tool(self, name, arguments):
+                return {"tool": name, "args": arguments}
+
+        return FakeClient()
+
+    def test_duplicate_tool_names_rejected(self):
+        client = self._fake_client([{"name": "read"}, {"name": "read"}])
+        with self.assertRaises(McpError) as ctx:
+            tools_from_mcp(client)
+        self.assertIn("'read'", str(ctx.exception))
+
+    def test_invalid_tool_names_rejected(self):
+        for bad_name in ("", " ", "\t", " send ", "send ", " send", 123, None, True, ["a"]):
+            with self.subTest(bad_name=bad_name):
+                client = self._fake_client([{"name": bad_name}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client)
+                self.assertIn(repr(bad_name), str(ctx.exception))
+
+    def test_valid_tool_names_and_missing_name_key_control(self):
+        client = self._fake_client([
+            {"description": "descriptor without a name key is skipped"},
+            {"name": "read_inbox"},
+            {"name": "send_email"},
+        ])
+        tools = tools_from_mcp(
+            client,
+            classes={"read_inbox": ["read"], "send_email": ["send"]},
+            confidentiality={"read_inbox": "secret"},
+        )
+        self.assertEqual(sorted(tools), ["read_inbox", "send_email"])
+        self.assertEqual(tools["read_inbox"].classes, frozenset({"read"}))
+        self.assertEqual(tools["read_inbox"].output_confidentiality, "secret")
+        self.assertEqual(tools["send_email"].classes, frozenset({"send"}))
+        self.assertEqual(tools["send_email"].output_confidentiality, "internal")
+
 
 if __name__ == "__main__":
     unittest.main()
