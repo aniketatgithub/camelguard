@@ -21,6 +21,7 @@ request so a label-aware gateway can propagate it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 import json
 import queue
 import subprocess
@@ -193,15 +194,31 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
     classes: {tool_name: iterable of class names}; undeclared tools
     keep the most-restrictive default. confidentiality:
     {tool_name: "public"|"internal"|"secret"} for tool output;
-    default internal. Malformed entries -- a bare-string classes
-    value, empty/padded/non-string class names, or empty/padded/
-    non-string keys in either mapping -- raise McpError naming the
-    offending tool, value, or key instead of being silently split,
-    applied, or ignored. Keys naming tools the server does not
-    expose are allowed; shared config is not an error.
+    default internal. Malformed config -- non-mapping classes or
+    confidentiality arguments, non-iterable/string/bytes/mapping
+    classes values, empty/padded/non-string class names, or
+    empty/padded/non-string keys in either mapping -- raises
+    McpError naming the offending argument, tool, value, or key
+    instead of raising bare TypeError/AttributeError or being
+    silently split, reinterpreted, or ignored. Keys naming tools
+    the server does not expose are allowed; shared config is not
+    an error.
     """
-    classes = classes or {}
-    confidentiality = confidentiality or {}
+    if classes is None:
+        classes = {}
+    elif not isinstance(classes, Mapping):
+        raise McpError(
+            f"classes must be a mapping of tool names to class names, "
+            f"not {type(classes).__name__}: {classes!r}"
+        )
+    if confidentiality is None:
+        confidentiality = {}
+    elif not isinstance(confidentiality, Mapping):
+        raise McpError(
+            f"confidentiality must be a mapping of tool names to levels, "
+            f"not {type(confidentiality).__name__}: {confidentiality!r}"
+        )
+    validated_classes: dict[str, frozenset[str]] = {}
     for key in classes:
         if not isinstance(key, str) or not key or key != key.strip():
             raise McpError(
@@ -214,13 +231,21 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
                 f"classes for {key} must be an iterable of class "
                 f"names, not a string: {declared!r}"
             )
-        for entry in declared:
+        if (isinstance(declared, (bytes, bytearray, Mapping))
+                or not isinstance(declared, Iterable)):
+            raise McpError(
+                f"classes for {key} must be an iterable of class "
+                f"names, not {type(declared).__name__}: {declared!r}"
+            )
+        entries = list(declared)
+        for entry in entries:
             if (not isinstance(entry, str) or not entry
                     or entry != entry.strip()):
                 raise McpError(
                     f"invalid class name for {key}: {entry!r} "
                     "(must be a non-empty, unpadded string)"
                 )
+        validated_classes[key] = frozenset(entries)
     for name, conf in confidentiality.items():
         if not isinstance(name, str) or not name or name != name.strip():
             raise McpError(
@@ -245,11 +270,11 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
         def handler(_name=name, **kwargs):
             return client.call_tool(_name, kwargs)
 
-        declared = classes.get(name)
+        declared = validated_classes.get(name)
         tools[name] = Tool(
             name=name,
             handler=handler,
-            classes=frozenset(declared) if declared is not None else None,
+            classes=declared,
             output_confidentiality=confidentiality.get(name, "internal"),
         )
     return tools

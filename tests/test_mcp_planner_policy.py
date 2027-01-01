@@ -413,6 +413,54 @@ class McpTests(unittest.TestCase):
         self.assertIn("external_sink", tools["read"].effective_classes)
         self.assertEqual(tools["read"].output_confidentiality, "internal")
 
+    def test_non_iterable_classes_value_rejected(self):
+        for bad_value in (123, None, True, 3.14):
+            with self.subTest(bad_value=bad_value):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes={"read": bad_value})
+                self.assertIn("read", str(ctx.exception))
+                self.assertIn(repr(bad_value), str(ctx.exception))
+
+    def test_mapping_or_bytes_classes_value_rejected(self):
+        for bad_value in ({"read": 1}, {}, b"read", bytearray(b"read")):
+            with self.subTest(bad_value=bad_value):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes={"read": bad_value})
+                self.assertIn("read", str(ctx.exception))
+                self.assertIn(repr(bad_value), str(ctx.exception))
+
+    def test_non_mapping_classes_or_confidentiality_rejected(self):
+        for bad_cfg in ([("read", "secret")], [], "read", 123, False, {"read"}):
+            with self.subTest(arg="classes", bad_cfg=bad_cfg):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes=bad_cfg)
+                self.assertIn("classes", str(ctx.exception))
+            with self.subTest(arg="confidentiality", bad_cfg=bad_cfg):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, confidentiality=bad_cfg)
+                self.assertIn("confidentiality", str(ctx.exception))
+
+    def test_valid_iterable_classes_and_none_controls(self):
+        client = self._fake_client([{"name": "read"}, {"name": "write"}, {"name": "other"}])
+        # None still means "no config".
+        defaults = tools_from_mcp(client, classes=None, confidentiality=None)
+        self.assertIn("external_sink", defaults["read"].effective_classes)
+        self.assertEqual(defaults["read"].output_confidentiality, "internal")
+        # List, tuple, set, and unexposed keys continue to work as before.
+        tools = tools_from_mcp(
+            client,
+            classes={"read": ("read",), "write": {"write"}, "unexposed": ["read"]},
+            confidentiality={"read": "secret", "unexposed": "public"},
+        )
+        self.assertEqual(tools["read"].classes, frozenset({"read"}))
+        self.assertEqual(tools["write"].classes, frozenset({"write"}))
+        self.assertEqual(tools["read"].output_confidentiality, "secret")
+        self.assertEqual(tools["other"].output_confidentiality, "internal")
+
 
 if __name__ == "__main__":
     unittest.main()
