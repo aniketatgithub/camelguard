@@ -374,6 +374,45 @@ class McpTests(unittest.TestCase):
         self.assertEqual(tools["send_email"].classes, frozenset({"send"}))
         self.assertEqual(tools["send_email"].output_confidentiality, "internal")
 
+    def test_string_classes_value_rejected(self):
+        client = self._fake_client([{"name": "read"}])
+        with self.assertRaises(McpError) as ctx:
+            tools_from_mcp(client, classes={"read": "read"})
+        self.assertIn("read", str(ctx.exception))
+        self.assertIn("'read'", str(ctx.exception))
+
+    def test_invalid_class_entries_rejected(self):
+        for bad_entry in (123, "", " ", " read", "read ", None, True):
+            with self.subTest(bad_entry=bad_entry):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes={"read": [bad_entry]})
+                self.assertIn(repr(bad_entry), str(ctx.exception))
+
+    def test_invalid_classes_and_confidentiality_keys_rejected(self):
+        for bad_key in ("", " ", " read ", 123, None):
+            with self.subTest(bad_key=bad_key):
+                client = self._fake_client([{"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes={bad_key: ["read"]})
+                self.assertIn(repr(bad_key), str(ctx.exception))
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(
+                        client, confidentiality={bad_key: "secret"})
+                self.assertIn(repr(bad_key), str(ctx.exception))
+
+    def test_keys_for_unexposed_tools_allowed(self):
+        client = self._fake_client([{"name": "read"}])
+        tools = tools_from_mcp(
+            client,
+            classes={"other_tool": ["read"]},
+            confidentiality={"other_tool": "secret"},
+        )
+        self.assertEqual(sorted(tools), ["read"])
+        # The exposed but undeclared tool keeps the restrictive defaults.
+        self.assertIn("external_sink", tools["read"].effective_classes)
+        self.assertEqual(tools["read"].output_confidentiality, "internal")
+
 
 if __name__ == "__main__":
     unittest.main()

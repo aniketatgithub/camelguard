@@ -193,11 +193,40 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
     classes: {tool_name: iterable of class names}; undeclared tools
     keep the most-restrictive default. confidentiality:
     {tool_name: "public"|"internal"|"secret"} for tool output;
-    default internal.
+    default internal. Malformed entries -- a bare-string classes
+    value, empty/padded/non-string class names, or empty/padded/
+    non-string keys in either mapping -- raise McpError naming the
+    offending tool, value, or key instead of being silently split,
+    applied, or ignored. Keys naming tools the server does not
+    expose are allowed; shared config is not an error.
     """
     classes = classes or {}
     confidentiality = confidentiality or {}
+    for key in classes:
+        if not isinstance(key, str) or not key or key != key.strip():
+            raise McpError(
+                f"invalid classes key: {key!r} "
+                "(must be a non-empty, unpadded string)"
+            )
+    for key, declared in classes.items():
+        if isinstance(declared, str):
+            raise McpError(
+                f"classes for {key} must be an iterable of class "
+                f"names, not a string: {declared!r}"
+            )
+        for entry in declared:
+            if (not isinstance(entry, str) or not entry
+                    or entry != entry.strip()):
+                raise McpError(
+                    f"invalid class name for {key}: {entry!r} "
+                    "(must be a non-empty, unpadded string)"
+                )
     for name, conf in confidentiality.items():
+        if not isinstance(name, str) or not name or name != name.strip():
+            raise McpError(
+                f"invalid confidentiality key: {name!r} "
+                "(must be a non-empty, unpadded string)"
+            )
         if conf not in CONF_ORDER:
             raise McpError(f"bad confidentiality for {name}: {conf!r}")
     tools = {}
