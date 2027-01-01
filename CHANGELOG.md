@@ -3,7 +3,7 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
-## [Unreleased]
+## [0.10.29] - 2026-12-31
 
 ### Fixed
 - `tools_from_mcp` now rejects a bare-string `classes` value, empty,
