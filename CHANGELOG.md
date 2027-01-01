@@ -3,6 +3,16 @@
 All notable changes to camelguard. Format follows Keep a Changelog;
 versions follow semver over the public API in `camelguard/__init__.py`.
 
+## [Unreleased]
+
+### Fixed
+- `tools_from_mcp` now rejects non-mapping `classes` and
+  `confidentiality` arguments (while keeping `None` as "no config")
+  and non-iterable, mapping, or `bytes`/`bytearray` `classes` values
+  with `McpError` naming the offending argument, tool, or value.
+  Ordinary list/tuple/set `classes` values, `confidentiality`
+  mappings, and keys for unexposed tools remain unchanged. Closes #68.
+
 ## [0.10.29] - 2026-12-31
 
 ### Fixed
