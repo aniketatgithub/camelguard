@@ -6,6 +6,11 @@ versions follow semver over the public API in `camelguard/__init__.py`.
 ## [Unreleased]
 
 ### Fixed
+- `tools_from_mcp` now raises `McpError` naming the offending descriptor
+  when `client.list_tools()` returns a non-dict descriptor or a dict
+  without a `name` key, instead of silently dropping it from the policy
+  surface. Ordinary descriptors, duplicate-name rejection, and
+  padded/empty/non-string name rejection are unchanged. Closes #71.
 - `tools_from_mcp` now rejects non-mapping `classes` and
   `confidentiality` arguments (while keeping `None` as "no config")
   and non-iterable, mapping, or `bytes`/`bytearray` `classes` values

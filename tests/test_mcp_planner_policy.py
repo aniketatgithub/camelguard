@@ -357,9 +357,8 @@ class McpTests(unittest.TestCase):
                     tools_from_mcp(client)
                 self.assertIn(repr(bad_name), str(ctx.exception))
 
-    def test_valid_tool_names_and_missing_name_key_control(self):
+    def test_valid_tool_names_control(self):
         client = self._fake_client([
-            {"description": "descriptor without a name key is skipped"},
             {"name": "read_inbox"},
             {"name": "send_email"},
         ])
@@ -373,6 +372,22 @@ class McpTests(unittest.TestCase):
         self.assertEqual(tools["read_inbox"].output_confidentiality, "secret")
         self.assertEqual(tools["send_email"].classes, frozenset({"send"}))
         self.assertEqual(tools["send_email"].output_confidentiality, "internal")
+
+    def test_non_dict_tool_descriptors_rejected(self):
+        for bad in ("read", ["read"], None, 123, True, ("read",)):
+            with self.subTest(bad=bad):
+                client = self._fake_client([bad, {"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client)
+                self.assertIn(repr(bad), str(ctx.exception))
+
+    def test_descriptor_without_name_key_rejected(self):
+        for bad in ({}, {"description": "descriptor without a name key"}):
+            with self.subTest(bad=bad):
+                client = self._fake_client([bad, {"name": "read"}])
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client)
+                self.assertIn(repr(bad), str(ctx.exception))
 
     def test_string_classes_value_rejected(self):
         client = self._fake_client([{"name": "read"}])

@@ -261,8 +261,15 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
             raise McpError(f"bad confidentiality for {name}: {conf!r}")
     tools = {}
     for descriptor in client.list_tools():
-        if not isinstance(descriptor, dict) or "name" not in descriptor:
-            continue
+        if not isinstance(descriptor, dict):
+            raise McpError(
+                f"MCP tool descriptor must be a dict, not "
+                f"{type(descriptor).__name__}: {descriptor!r}"
+            )
+        if "name" not in descriptor:
+            raise McpError(
+                f"MCP tool descriptor is missing a 'name' key: {descriptor!r}"
+            )
         name = descriptor["name"]
         if not isinstance(name, str) or not name or name != name.strip():
             raise McpError(
