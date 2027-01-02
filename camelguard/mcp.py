@@ -25,6 +25,7 @@ import json
 import queue
 import subprocess
 import threading
+from collections.abc import Mapping
 
 from .core import CONF_ORDER, LabelledResult, Tool
 from .ifc import parse_meta_labels, to_meta
@@ -200,27 +201,56 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
     applied, or ignored. Keys naming tools the server does not
     expose are allowed; shared config is not an error.
     """
-    classes = classes or {}
-    confidentiality = confidentiality or {}
+    classes = {} if classes is None else classes
+    if not isinstance(classes, Mapping):
+        raise McpError(
+            f"classes must be a mapping of tool name to class iterable, "
+            f"not {type(classes).__name__}: {classes!r}"
+        )
+    confidentiality = {} if confidentiality is None else confidentiality
+    if not isinstance(confidentiality, Mapping):
+        raise McpError(
+            f"confidentiality must be a mapping of tool name to level, "
+            f"not {type(confidentiality).__name__}: {confidentiality!r}"
+        )
     for key in classes:
         if not isinstance(key, str) or not key or key != key.strip():
             raise McpError(
                 f"invalid classes key: {key!r} "
                 "(must be a non-empty, unpadded string)"
             )
+    validated_classes = {}
     for key, declared in classes.items():
         if isinstance(declared, str):
             raise McpError(
                 f"classes for {key} must be an iterable of class "
                 f"names, not a string: {declared!r}"
             )
-        for entry in declared:
+        if isinstance(declared, (bytes, bytearray)):
+            raise McpError(
+                f"classes for {key} must be an iterable of class "
+                f"names, not bytes: {declared!r}"
+            )
+        if isinstance(declared, Mapping):
+            raise McpError(
+                f"classes for {key} must be an iterable of class "
+                f"names, not a mapping: {declared!r}"
+            )
+        try:
+            entries = list(declared)
+        except TypeError:
+            raise McpError(
+                f"classes for {key} must be an iterable of class "
+                f"names: {declared!r}"
+            ) from None
+        for entry in entries:
             if (not isinstance(entry, str) or not entry
                     or entry != entry.strip()):
                 raise McpError(
                     f"invalid class name for {key}: {entry!r} "
                     "(must be a non-empty, unpadded string)"
                 )
+        validated_classes[key] = frozenset(entries)
     for name, conf in confidentiality.items():
         if not isinstance(name, str) or not name or name != name.strip():
             raise McpError(
@@ -245,11 +275,10 @@ def tools_from_mcp(client: McpStdioClient, classes: dict = None,
         def handler(_name=name, **kwargs):
             return client.call_tool(_name, kwargs)
 
-        declared = classes.get(name)
         tools[name] = Tool(
             name=name,
             handler=handler,
-            classes=frozenset(declared) if declared is not None else None,
+            classes=validated_classes.get(name),
             output_confidentiality=confidentiality.get(name, "internal"),
         )
     return tools

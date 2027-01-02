@@ -413,6 +413,41 @@ class McpTests(unittest.TestCase):
         self.assertIn("external_sink", tools["read"].effective_classes)
         self.assertEqual(tools["read"].output_confidentiality, "internal")
 
+    def test_non_mapping_classes_and_confidentiality_rejected(self):
+        client = self._fake_client([{"name": "read"}])
+        for bad in ([("read", ["read"])], ["read"], "read", 123, [], False):
+            with self.subTest(arg="classes", bad=bad):
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes=bad)
+                self.assertIn("classes", str(ctx.exception))
+            with self.subTest(arg="confidentiality", bad=bad):
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, confidentiality=bad)
+                self.assertIn("confidentiality", str(ctx.exception))
+
+    def test_non_iterable_mapping_and_bytes_classes_values_rejected(self):
+        client = self._fake_client([{"name": "read"}])
+        for bad in (123, True, object(), {"read": 1}, b"read", bytearray(b"read")):
+            with self.subTest(bad=bad):
+                with self.assertRaises(McpError) as ctx:
+                    tools_from_mcp(client, classes={"read": bad})
+                self.assertIn("read", str(ctx.exception))
+                self.assertIn(repr(bad), str(ctx.exception))
+
+    def test_list_tuple_set_and_none_config_controls(self):
+        client = self._fake_client([{"name": "read"}])
+        for seq in (["read"], ("read",), {"read"}):
+            with self.subTest(seq=seq):
+                tools = tools_from_mcp(
+                    client,
+                    classes={"read": seq},
+                    confidentiality={"read": "secret"},
+                )
+                self.assertEqual(tools["read"].classes, frozenset({"read"}))
+                self.assertEqual(tools["read"].output_confidentiality, "secret")
+        tools_none = tools_from_mcp(client, classes=None, confidentiality=None)
+        self.assertEqual(sorted(tools_none), ["read"])
+
 
 if __name__ == "__main__":
     unittest.main()
